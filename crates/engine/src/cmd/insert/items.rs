@@ -528,6 +528,10 @@ pub(super) fn drop_cap(s: &mut Session, v: &Value) -> CmdResult {
     let (distance_given, font_given) = (p::f32(v, "distance").is_some(), v.get("font").is_some());
     let styles = s.doc.styles.clone();
     crate::cmd::para::fmt(s, &|p| {
+        // The file's frame height was for its own number of lines.
+        if !keep || lines_given || p.drop_cap.is_none() {
+            p.drop_cap_line = None;
+        }
         if keep {
             let cap = styles.resolve_para(p);
             let (inherited, _) = styles.para_style_props(p.style.as_deref().unwrap_or("Normal"));
