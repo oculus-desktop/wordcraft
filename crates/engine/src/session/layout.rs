@@ -50,7 +50,7 @@ impl Session {
         let width = match mode {
             ViewMode::Read => self.view.read_width,
             ViewMode::Web => self.view.web_width,
-            _ => DRAFT_WIDTH,
+            _ => self.view.fit_width.unwrap_or(DRAFT_WIDTH),
         };
         let height = if self.view.read_mode { self.view.read_height } else { 0.0 };
         LayoutOptions { view: mode, web_width: width, read_height: height, ..LayoutOptions::default() }
@@ -344,5 +344,23 @@ mod tests {
         assert!(draft_weak.upgrade().is_none(), "superseded revision layout must be dropped");
         assert!(first_weak.upgrade().is_none(), "older revision layout must not remain live");
         drop(after_edit);
+    }
+}
+
+#[cfg(test)]
+mod fit_width_tests {
+    use wordcraft_layout::ViewMode;
+
+    #[test]
+    fn draft_and_outline_wrap_to_a_given_width() {
+        let mut s = crate::session::Session::new(wordcraft_doc::Document::new());
+        for mode in [ViewMode::Draft, ViewMode::Outline] {
+            s.view.mode = mode;
+            s.view.fit_width = None;
+            let fixed = s.view_layout_options().web_width;
+            s.view.fit_width = Some(333.0);
+            assert_eq!(s.view_layout_options().web_width, 333.0);
+            assert!(fixed != 333.0);
+        }
     }
 }

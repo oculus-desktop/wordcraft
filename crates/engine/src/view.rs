@@ -54,6 +54,10 @@ pub struct ViewState {
     pub fit: String,
     /// Web Layout's text width, which the UI keeps at the window's width (#1876); never saved.
     /// Draft and Outline don't use it: they keep a fixed 800 pt column.
+    /// The width Draft and Outline wrap to, for a shell that fits them to its window; `None`
+    /// keeps their fixed column.
+    #[serde(skip)]
+    pub fit_width: Option<f32>,
     #[serde(skip, default = "default_web_width")]
     pub web_width: f32,
     /// Transient viewport metrics for reading pagination; never saved in a document or preferences.
@@ -197,6 +201,7 @@ impl Default for ViewState {
             multi_page: false,
             single_column: false,
             fit: String::new(),
+            fit_width: None,
             web_width: default_web_width(),
             read_width: default_read_width(),
             read_height: default_read_height(),
