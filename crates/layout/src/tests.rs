@@ -22718,3 +22718,22 @@ fn bare_code_wingdings_bullet_draws_its_square() {
     // own glyph at the private-use code, keeping Word's line height) or not.
     assert_eq!(label.text, "\u{25AA}");
 }
+
+/// Web and Draft layouts wrap text around floating objects too, rather than drawing them over it.
+#[test]
+fn web_layout_wraps_text_around_a_floating_object() {
+    use wordcraft_doc::para::{Anchor, Float, Wrap};
+    crate::test_fonts();
+    let text = "Some words that run on beside the picture. ".repeat(30);
+    let plain = Document::from_text(&text);
+    let mut d = plain.clone();
+    let f = Float { wrap: Wrap::Square, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, dist: 9.0, ..Default::default() };
+    d.insert_object(&Pos::body(0, 0), rect_shape(144.0, 100.0, f), &Default::default()).unwrap();
+    for view in [ViewMode::Web, ViewMode::Draft] {
+        let opts = LayoutOptions { view, web_width: 400.0, ..Default::default() };
+        let left = layout(&plain, &mut LayoutCache::new(), &opts).caret(&Pos::body(0, 0)).unwrap().x;
+        let l = layout(&d, &mut LayoutCache::new(), &opts);
+        let first = l.caret(&Pos::body(0, wordcraft_doc::para::OBJ.len_utf8())).unwrap();
+        assert!(first.x >= left + 144.0, "{view:?}: text at {} under a picture from {left}", first.x);
+    }
+}

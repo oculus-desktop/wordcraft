@@ -573,7 +573,7 @@ fn anchor_floats_but(
     let (col_x, width) = (pb.col_x(), pb.col_w());
     let mut rects = HashMap::new();
     let mut areas = HashMap::new();
-    if !pb.web && place {
+    if place {
         // (A mark from a page before may be short of the areas this page started with.)
         pb.excl.truncate(excl_mark.max(pb.seeded));
         let page = pb.pages.len().saturating_sub(1);
@@ -581,7 +581,8 @@ fn anchor_floats_but(
         // The paragraph's top, and whether text was placed before it on the page.
         let top = y0 - before;
         let text_before = top > pb.top + 0.5 || pb.col > 0;
-        let frame = PageFrame { sect: pb.sect, margin_area: None, origin: (0.0, 0.0), number: pb.number, mirror: ctx.mirror };
+        // Web and Draft layouts have no paper: positions are from the column and the paragraph.
+        let frame = (!pb.web).then(|| PageFrame { sect: pb.sect, margin_area: None, origin: (0.0, 0.0), number: pb.number, mirror: ctx.mirror });
         // An object left out of the layout (hidden, or deleted in the final text) is not placed, so
         // it takes no room either.
         let left_out = left_out_objects(ctx.doc, p, None, ctx.opts.show_hidden, ctx.hide_deleted);
@@ -594,9 +595,9 @@ fn anchor_floats_but(
                 ctx.floats_above.remove(&(block, oi));
                 continue;
             }
-            let (w, h) = drawn_size(ctx, Some(&frame), o, w, h, float);
+            let (w, h) = drawn_size(ctx, frame.as_ref(), o, w, h, float);
             // Positions relative to the paragraph start above its space before (Word for Windows).
-            let mut r = float_rect(Some(frame), (col_x, width), y0 - before, w, h, float);
+            let mut r = float_rect(frame, (col_x, width), y0 - before, w, h, float);
             let outline = ctx.wrap_outline(o, (r.w, r.h));
             let outline = outline.as_deref().map(Vec::as_slice);
             let mut area = wrap_area(r, float, outline);
