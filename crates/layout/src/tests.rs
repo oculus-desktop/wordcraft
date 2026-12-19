@@ -7276,6 +7276,29 @@ fn drop_cap_indents_its_lines() {
     assert!(g < -20.0, "dy {g}");
 }
 
+/// Word stores a drop cap's letter at its enlarged size (`w:sz`): an opened one must not be
+/// enlarged again from that size.
+#[test]
+fn drop_cap_stored_at_its_drawn_size_is_not_enlarged_again() {
+    crate::test_fonts();
+    let text = "Every line of this paragraph wraps around a large first letter. ".repeat(6);
+    let lay_with = |cap: Option<f32>| {
+        let mut p = wordcraft_doc::Paragraph::with_text(&text, Default::default());
+        if let Some(size) = cap {
+            p.format(0, 1, &|c| c.size = Some(size)).unwrap();
+        }
+        p.props.drop_cap = Some(3);
+        let mut d = Document::from_text("x");
+        d.body = vec![wordcraft_doc::para_block(p)];
+        let l = lay(&d);
+        l.pages[0].items.iter().find_map(|i| if let Placed::Lines { para, .. } = i { Some(para.clone()) } else { None }).expect("lines")
+    };
+    let (plain, stored) = (lay_with(None), lay_with(Some(58.5)));
+    assert_eq!(stored.drop_cap, plain.drop_cap);
+    assert_eq!(stored.glyphs.first().map(|g| g.dy), plain.glyphs.first().map(|g| g.dy));
+    assert_eq!(stored.lines.iter().map(|l| l.height).collect::<Vec<_>>(), plain.lines.iter().map(|l| l.height).collect::<Vec<_>>());
+}
+
 /// The first laid-out paragraph of a one-paragraph document with a drop cap set by `set`.
 fn drop_cap_layout(set: impl Fn(&mut wordcraft_doc::props::ParaProps)) -> std::sync::Arc<crate::para::ParaLayout> {
     let mut p =
