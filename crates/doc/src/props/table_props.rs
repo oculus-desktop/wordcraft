@@ -1,4 +1,5 @@
 use super::char_props::PropChange;
+use super::cnf_style::CnfStyle;
 use super::color::Rgb;
 use super::para_props::{Align, Borders};
 use super::{Deserialize, Serialize};
@@ -164,6 +165,10 @@ pub struct TableProps {
     pub space_before: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub space_after: Option<f32>,
+    /// Space between cells (`w:tblCellSpacing`), points. Kept for the file (not laid out yet);
+    /// Word draws each cell apart by it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
 }
 
 /// Where a floating table sits; the text after it wraps around it.
@@ -248,6 +253,17 @@ pub struct RowProps {
     /// Tracked formatting change (`w:trPrChange`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fmt_change: Option<Box<PropChange<RowProps>>>,
+    /// Explicit conditional table-style flags (`w:cnfStyle`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf_style: Option<Box<CnfStyle>>,
+    /// The row's own space between cells (`w:tblCellSpacing` in `w:trPr`), points; kept for
+    /// the file, like the table's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_spacing: Option<f32>,
+    /// The row's own alignment (`w:jc` in `w:trPr`); kept for the file (the table's alignment
+    /// places the rows).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
 }
 
 fn is_zero(v: &u32) -> bool {
@@ -307,6 +323,9 @@ pub struct CellProps {
     /// none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub picture: Option<Box<CellPicture>>,
+    /// Explicit conditional table-style flags (`w:cnfStyle`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf_style: Option<Box<CnfStyle>>,
 }
 
 /// A tracked vertical merge or split of a table cell (ECMA-376 §17.13.5.3, `w:cellMerge`): the

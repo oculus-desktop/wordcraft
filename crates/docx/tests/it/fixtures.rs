@@ -3693,6 +3693,14 @@ fn toc_entry_links_lose_the_hyperlink_style() {
     assert_eq!(run("styled").style.as_deref(), Some("Hyperlink"), "not in a hyperlink: kept");
     assert_eq!(run("quoted").style.as_deref(), Some("Hyperlink"), "another field: kept");
     assert_eq!(run("plain").style.as_deref(), Some("Hyperlink"), "outside fields: kept");
+
+    // Saved unedited, the entry link still names the style, and reads plain again.
+    let out = wordcraft_docx::write(&d).unwrap();
+    let xml = String::from_utf8(unzip(&out)["word/document.xml"].clone()).unwrap();
+    assert_eq!(xml.matches(r#"<w:rStyle w:val="Hyperlink"/>"#).count(), 4, "{xml}");
+    let again = wordcraft_docx::read(&out).unwrap();
+    let entry = paras(&again).into_iter().find_map(|p| p.text.find("entry").map(|at| p.props_of_char(at).clone())).unwrap();
+    assert_eq!(entry.style, None);
 }
 
 /// Localized Word (Spanish: `Hipervnculo`) and older files (`Hyperlnk`) give the built-in

@@ -48,6 +48,9 @@ pub struct Level {
     pub legal: bool,
     /// Paragraph style linked to this level (e.g. Heading 1 for outline numbering).
     pub style: Option<String>,
+    /// The picture bullet the level shows, one of [`Numbering::picture_bullets`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture_bullet: Option<u32>,
 }
 
 impl Default for Level {
@@ -66,6 +69,7 @@ impl Default for Level {
             tab: None,
             legal: false,
             style: None,
+            picture_bullet: None,
         }
     }
 }
@@ -111,6 +115,20 @@ pub struct Num {
 pub struct Numbering {
     pub abstracts: Vec<AbstractNum>,
     pub nums: Vec<Num>,
+    /// Picture bullets from the file, kept so a save doesn't drop them.
+    #[serde(rename = "pictureBullets", skip_serializing_if = "Vec::is_empty")]
+    pub picture_bullets: Vec<PictureBullet>,
+}
+
+/// A `w:numPicBullet`: its markup and the pictures that markup refers to.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct PictureBullet {
+    pub id: u32,
+    /// The element's content as XML.
+    pub xml: String,
+    /// Relationship id used in `xml`, and the media key it names.
+    pub images: Vec<(String, String)>,
 }
 
 /// Borrowed definition lookups for a walk over immutable numbering. The first occurrence of
@@ -1046,6 +1064,7 @@ mod tests {
     fn definition_index_keeps_first_ids_overrides_and_missing_definitions() {
         let override_level = Level { start: 0, text: "own %1".into(), ..Default::default() };
         let n = Numbering {
+            picture_bullets: Vec::new(),
             abstracts: vec![
                 AbstractNum { id: 7, levels: levels_for(ListKind::Numbered), ..Default::default() },
                 AbstractNum { id: 7, levels: levels_for(ListKind::Bullet), ..Default::default() },

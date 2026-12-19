@@ -1,4 +1,5 @@
 use super::char_props::{NumChange, PropChange};
+use super::cnf_style::CnfStyle;
 use super::color::Rgb;
 use super::{Deserialize, Serialize};
 
@@ -511,6 +512,9 @@ pub struct ParaProps {
     /// item. Set only directly, never by a style.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub list_item: Option<u8>,
+    /// Explicit conditional table-style flags (`w:cnfStyle`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf_style: Option<Box<CnfStyle>>,
 }
 
 impl ParaProps {
@@ -518,6 +522,9 @@ impl ParaProps {
         self.overlay_layout(patch);
         self.overlay_pagination(patch);
         self.overlay_script_layout(patch);
+        if let Some(p) = &patch.cnf_style {
+            self.cnf_style.get_or_insert_with(|| Box::new(CnfStyle::default())).overlay(p);
+        }
     }
 
     fn overlay_layout(&mut self, patch: &ParaProps) {

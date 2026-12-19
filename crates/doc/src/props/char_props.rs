@@ -1,3 +1,4 @@
+use super::cnf_style::CnfStyle;
 use super::color::{Rgb, TextColor};
 use super::para_props::Border;
 use super::{Deserialize, Serialize};
@@ -363,6 +364,13 @@ pub struct CharProps {
     /// Tracked formatting change (`w:rPrChange`): the formatting before it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fmt_change: Option<Box<PropChange<CharProps>>>,
+    /// Explicit conditional table-style flags (`w:cnfStyle`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cnf_style: Option<Box<CnfStyle>>,
+    /// The Hyperlink character style a table of contents' entry link had in its file: it is
+    /// not drawn there, so the run has no `style`, but a save puts it back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub toc_link_style: Option<Box<str>>,
 }
 
 /// East Asian typography settings of a run (ISO/IEC 29500-1 §17.3.2.10, `w:eastAsianLayout`):
@@ -556,6 +564,16 @@ impl CharProps {
         self.minus_run_visibility(base);
         self.minus_script_style(base);
         self.minus_document_marks(base);
+        if let Some(cnf_style) = self.cnf_style.take() {
+            let cnf_style = *cnf_style;
+            let cnf_style = match &base.cnf_style {
+                Some(base) => cnf_style.minus(base),
+                None => cnf_style,
+            };
+            if !cnf_style.is_empty() {
+                self.cnf_style = Some(Box::new(cnf_style));
+            }
+        }
         self
     }
 
@@ -594,6 +612,9 @@ impl CharProps {
         self.overlay_run_visibility(patch);
         self.overlay_script_style(patch);
         self.overlay_document_marks(patch);
+        if let Some(p) = &patch.cnf_style {
+            self.cnf_style.get_or_insert_with(|| Box::new(CnfStyle::default())).overlay(p);
+        }
         if let Some(p) = &patch.text_effects {
             self.text_effects.get_or_insert_with(Default::default).overlay(p);
         }
