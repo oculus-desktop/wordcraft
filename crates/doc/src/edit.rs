@@ -1982,6 +1982,7 @@ fn clear_drop_cap(props: &mut crate::props::ParaProps) {
     props.drop_cap = None;
     props.drop_cap_margin = None;
     props.drop_cap_distance = None;
+    props.drop_cap_line = None;
     props.drop_cap_font = None;
 }
 

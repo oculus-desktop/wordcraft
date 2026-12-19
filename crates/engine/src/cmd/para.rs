@@ -154,6 +154,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     drop_cap: p.drop_cap.take(),
                     drop_cap_margin: p.drop_cap_margin.take(),
                     drop_cap_distance: p.drop_cap_distance.take(),
+                    drop_cap_line: p.drop_cap_line.take(),
                     drop_cap_font: p.drop_cap_font.take(),
                     ..Default::default()
                 }

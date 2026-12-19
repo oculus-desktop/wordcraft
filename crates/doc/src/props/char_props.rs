@@ -334,6 +334,14 @@ pub struct CharProps {
     /// `majorEastAsia`…), taking precedence over `font_ea` when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_ea_theme: Option<ThemeFont>,
+    /// The theme slots `font` and `font_cs` came from (`w:asciiTheme`, `w:hAnsiTheme`,
+    /// `w:cstheme`), written back while the font still is the one the theme names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_ascii_theme: Option<ThemeFont>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_hansi_theme: Option<ThemeFont>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_cs_theme: Option<ThemeFont>,
     /// Complex-script size, points (`w:szCs`). `None` leaves the inherited value unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size_cs: Option<f32>,
@@ -587,6 +595,13 @@ impl CharProps {
     }
 
     fn minus_script_style(&mut self, base: &CharProps) {
+        // The Latin theme slots go with `font`, the complex-script one with `font_cs`.
+        if self.font.is_none() {
+            (self.font_ascii_theme, self.font_hansi_theme) = (None, None);
+        }
+        if self.font_cs.is_none() || self.font_cs == base.font_cs {
+            drop_same_fields!(self, base; font_cs_theme);
+        }
         // A theme slot stays while its named font does; a same font stays when its slot differs.
         let keep = self.font_ea_theme;
         let ea = self.font_ea.clone();
@@ -621,6 +636,9 @@ impl CharProps {
     }
 
     fn overlay_text_style(&mut self, patch: &CharProps) {
+        if patch.font.is_some() {
+            (self.font_ascii_theme, self.font_hansi_theme) = (patch.font_ascii_theme, patch.font_hansi_theme);
+        }
         overlay_fields!(self, patch; style, font, sym_font, size, bold, italic, underline, underline_color, strike, double_strike, color, highlight,
             shading, border, vert_align, caps, small_caps, hidden, spacing, scale, position, kern, outline, shadow, emboss, engrave, lang, no_proof, rtl);
     }
@@ -634,6 +652,10 @@ impl CharProps {
         // precedence over the named font, so keeping it would hide the font just chosen.
         if patch.font_ea.is_some() && patch.font_ea_theme.is_none() {
             self.font_ea_theme = None;
+        }
+        // A font chosen anew leaves the theme.
+        if patch.font_cs.is_some() {
+            self.font_cs_theme = patch.font_cs_theme;
         }
         overlay_fields!(self, patch; cs, font_cs, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
     }

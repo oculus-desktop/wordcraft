@@ -521,6 +521,10 @@ pub(super) fn drop_cap(s: &mut Session, v: &Value) -> CmdResult {
     let (distance_given, font_given) = (p::f32(v, "distance").is_some(), v.get("font").is_some());
     crate::cmd::para::fmt(s, &|p| {
         let own = keep && p.drop_cap.is_some();
+        // The file's frame height was for its own number of lines.
+        if !own || lines_given {
+            p.drop_cap_line = None;
+        }
         p.drop_cap = (!none).then(|| if own && !lines_given { p.drop_cap.unwrap_or(lines) } else { lines });
         p.drop_cap_margin = (!none && margin).then_some(true);
         let d = if own && !distance_given { p.drop_cap_distance.unwrap_or(0.0) } else { distance };

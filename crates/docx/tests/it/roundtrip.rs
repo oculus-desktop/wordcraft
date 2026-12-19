@@ -133,6 +133,9 @@ fn every_char_prop_round_trips() {
         rtl: Some(false),
         cs: Some(true),
         font_cs: Some("B Nazanin".into()),
+        font_ascii_theme: None,
+        font_hansi_theme: None,
+        font_cs_theme: None,
         font_ea: Some("宋体".into()),
         font_ea_theme: Some(wordcraft_doc::props::ThemeFont::MinorEastAsia),
         size_cs: Some(13.0),
@@ -207,6 +210,7 @@ fn every_para_prop_round_trips() {
         drop_cap: None,
         drop_cap_margin: None,
         drop_cap_distance: None,
+        drop_cap_line: None,
         drop_cap_font: None,
         frame: Some(wordcraft_doc::props::TextFrame {
             w: Some(144.0),

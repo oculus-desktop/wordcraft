@@ -4879,3 +4879,17 @@ fn hide_spelling_and_grammar_errors_survive_a_save() {
     let plain = settings_xml(&with_settings(Some("")));
     assert!(!plain.contains("hideSpellingErrors") && !plain.contains("hideGrammaticalErrors"), "not invented: {plain}");
 }
+
+#[test]
+fn latin_theme_fonts_are_written_back() {
+    let styles = r#"<w:style w:type="paragraph" w:styleId="Body"><w:name w:val="Body"/><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi"/></w:rPr></w:style>"#;
+    let body = r#"<w:p><w:r><w:rPr><w:rFonts w:asciiTheme="majorHAnsi" w:hAnsiTheme="majorHAnsi"/></w:rPr><w:t>a</w:t></w:r></w:p>"#;
+    let d = themed_docx(body, styles, None);
+    let out = wordcraft_docx::write(&d).unwrap();
+    assert!(super::cnf_style::part(&out, "word/document.xml").contains(r#"w:asciiTheme="majorHAnsi""#));
+    assert!(super::cnf_style::part(&out, "word/styles.xml").contains(r#"w:asciiTheme="minorHAnsi""#));
+    // A font chosen since leaves the theme.
+    let mut chr = d.styles.get("Body").unwrap().chr.clone();
+    chr.overlay(&wordcraft_doc::CharProps { font: Some("Georgia".into()), ..Default::default() });
+    assert_eq!((chr.font_ascii_theme, chr.font_hansi_theme), (None, None));
+}
