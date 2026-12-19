@@ -7299,6 +7299,45 @@ fn drop_cap_stored_at_its_drawn_size_is_not_enlarged_again() {
     assert_eq!(stored.lines.iter().map(|l| l.height).collect::<Vec<_>>(), plain.lines.iter().map(|l| l.height).collect::<Vec<_>>());
 }
 
+/// (lines, x from the first cell's text) of each cell paragraph of a one-row autofit table whose
+/// paragraphs have a first-line indent: a narrow empty column between two wide ones.
+fn indented_autofit_row(texts: [&str; 3], no_wrap: bool) -> Vec<(usize, f32)> {
+    crate::test_fonts();
+    let mut t = wordcraft_doc::table::Table::new(1, 3, 97.0);
+    t.grid = vec![43.0, 11.0, 43.0];
+    for ((cell, width), text) in t.rows[0].cells.iter_mut().zip([43.0, 11.0, 43.0]).zip(texts) {
+        cell.props.width = Some(width);
+        cell.props.no_wrap = no_wrap;
+        let mut p = wordcraft_doc::Paragraph::with_text(text, Default::default());
+        p.props.indent_first = Some(21.6);
+        cell.blocks = std::iter::once(wordcraft_doc::para_block(p)).collect();
+    }
+    let mut d = Document::from_text("x");
+    d.body = vec![Arc::new(wordcraft_doc::Block::Table(t))];
+    let cells: Vec<(usize, f32)> = lay(&d).pages[0]
+        .items
+        .iter()
+        .filter_map(|i| if let Placed::Lines { para, x, .. } = i { Some((para.lines.len(), *x)) } else { None })
+        .collect();
+    cells.iter().map(|c| (c.0, c.1 - cells[0].1)).collect()
+}
+
+/// An empty cell asks for no room for its paragraph's indent: it mustn't take width from the
+/// columns with text, or widen the file's narrow spacer columns.
+#[test]
+fn autofit_ignores_the_indent_of_an_empty_cell() {
+    let cells = indented_autofit_row(["10", "", "11"], false);
+    assert!(cells[2].1 - cells[1].1 <= 11.5, "{cells:?}");
+}
+
+/// `w:noWrap` in an autofit table: the column widens to the cell's text instead of breaking it.
+#[test]
+fn autofit_widens_a_no_wrap_cell() {
+    let cells = indented_autofit_row(["on or at", "", "11"], true);
+    assert_eq!(cells.iter().map(|c| c.0).collect::<Vec<_>>(), [1, 1, 1], "{cells:?}");
+    assert!(cells[2].1 > 54.5, "{cells:?}");
+}
+
 /// The first laid-out paragraph of a one-paragraph document with a drop cap set by `set`.
 fn drop_cap_layout(set: impl Fn(&mut wordcraft_doc::props::ParaProps)) -> std::sync::Arc<crate::para::ParaLayout> {
     let mut p =
