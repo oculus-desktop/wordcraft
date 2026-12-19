@@ -42,7 +42,7 @@ pub(super) fn table(s: &mut Session, v: &Value) -> CmdResult {
     if s.doc.para_at(&s.sel.focus).is_some_and(|p| s.doc.styles.resolve_para(&p.props).bidi) {
         t.props.bidi_visual = true;
     }
-    cells_in_language(&mut t, &s.typing_props());
+    format_cell_marks(&mut t, &s.typing_props());
     let story = s.sel.focus.story;
     let path = insert_block_at_caret(s, Block::Table(t))?;
     let mut first = path.0.clone();
@@ -51,18 +51,39 @@ pub(super) fn table(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"table": path.0}))
 }
 
-/// Like Word, a new table is in the language of the text it is inserted in (#6013): each cell's
-/// paragraph mark takes `at`'s languages and Do not check spelling, so what is typed in the cells
-/// is proofed in that language rather than the document's default. Unset ones stay unset.
-fn cells_in_language(t: &mut Table, at: &CharProps) {
+/// Text subsequently typed in each new cell takes its paragraph mark's formatting. Carry the
+/// caret's direct font and size (#11536), and its proofing languages and no-proof flag (#6013).
+/// Unset properties remain inherited, so the document and table styles can still supply them.
+fn format_cell_marks(t: &mut Table, at: &CharProps) {
+    // Beyond upstream: the rest of the typing formatting (bold, colour and so on) carries too.
+    let mut other = at.formatting();
+    other.toc_link_style = None;
+    other.cnf_style = None;
     for cell in t.rows.iter_mut().flat_map(|r| r.cells.iter_mut()) {
         for b in &mut cell.blocks {
             if let Block::Para(p) = std::sync::Arc::make_mut(b) {
                 let mark = &mut p.mark;
-                for (to, from) in [(&mut mark.lang, &at.lang), (&mut mark.lang_ea, &at.lang_ea), (&mut mark.lang_bidi, &at.lang_bidi)] {
+                mark.overlay(&other);
+                for (to, from) in [
+                    (&mut mark.font, &at.font),
+                    (&mut mark.font_cs, &at.font_cs),
+                    (&mut mark.font_ea, &at.font_ea),
+                    (&mut mark.lang, &at.lang),
+                    (&mut mark.lang_ea, &at.lang_ea),
+                    (&mut mark.lang_bidi, &at.lang_bidi),
+                ] {
                     if from.is_some() {
                         to.clone_from(from);
                     }
+                }
+                if at.font_ea.is_some() || at.font_ea_theme.is_some() {
+                    mark.font_ea_theme = at.font_ea_theme;
+                }
+                if at.size.is_some() {
+                    mark.size = at.size;
+                }
+                if at.size_cs.is_some() {
+                    mark.size_cs = at.size_cs;
                 }
                 if at.no_proof.is_some() {
                     mark.no_proof = at.no_proof;
