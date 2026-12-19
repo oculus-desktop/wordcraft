@@ -482,3 +482,16 @@ fn too_many_paragraphs_are_refused_before_any_change() {
     let kept = s.doc.para_paths(StoryRef::Body).len();
     assert!((15_000..=15_001).contains(&kept), "nothing changed, {kept}");
 }
+
+#[test]
+fn an_inserted_table_takes_the_typing_font_and_size() {
+    let mut s = s();
+    run(&mut s, "format.font", json!({"name": "Georgia"}));
+    run(&mut s, "format.size", json!({"size": 20}));
+    run(&mut s, "insert.table", json!({"rows": 1, "cols": 2}));
+    run(&mut s, "text.insert", json!({"text": "cell"}));
+    let table = s.doc.body.iter().find_map(|block| block.as_table()).expect("the table was inserted");
+    let cells: Vec<_> = table.rows[0].cells.iter().filter_map(|c| c.blocks.iter().find_map(|b| b.as_para())).collect();
+    assert_eq!((cells[0].props_of_char(0).font.as_deref(), cells[0].props_of_char(0).size), (Some("Georgia"), Some(20.0)));
+    assert_eq!((cells[1].mark.font.as_deref(), cells[1].mark.size), (Some("Georgia"), Some(20.0)));
+}
