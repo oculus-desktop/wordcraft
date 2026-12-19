@@ -26,7 +26,6 @@ pub(crate) fn part(bytes: &[u8], name: &str) -> String {
     String::from_utf8(z.read(name, 16 << 20).unwrap().unwrap()).unwrap()
 }
 
-
 #[test]
 fn conditional_table_flags_survive_two_saves_in_all_property_locations() {
     let styles = r#"
