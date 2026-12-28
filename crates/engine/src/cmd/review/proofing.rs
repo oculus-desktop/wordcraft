@@ -1,4 +1,4 @@
-use super::{CmdError, CmdResult, Pos, Selection, Session, StoryRef, Value, json, p, pos_json};
+use super::{CmdError, CmdResult, Pos, Selection, Session, StoryRef, Value, json, p, pos_json, sel_result};
 
 pub(super) fn word_count(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(b) = p::bool(v, "includeTextBoxes") {
@@ -142,6 +142,27 @@ pub fn thesaurus_word(s: &Session, at: &Pos) -> Option<(Pos, Pos)> {
     Some((Pos { off: start, ..at.clone() }, Pos { off: end, ..at.clone() }))
 }
 
+/// Where the thesaurus looks: the caret, or the start of a selection, whose end may be past the
+/// space after the word and so in the next one.
+fn thesaurus_at(s: &Session) -> Pos {
+    s.sel.ordered().0
+}
+
+/// `review.replaceWord`: put `with` in place of the word `review.thesaurus` looked up, in that
+/// word's formatting. The spaces and quotes around it stay.
+pub(super) fn replace_word(s: &mut Session, v: &Value) -> CmdResult {
+    let with = p::req_str(v, "with")?;
+    if with.trim().is_empty() || with.chars().any(char::is_control) {
+        return Err(CmdError::Params("`with` is one line of text".into()));
+    }
+    let (a, b) = thesaurus_word(s, &thesaurus_at(s))
+        .filter(|(a, b)| s.doc.para_at(a).and_then(|p| p.text.get(a.off..b.off)).is_some_and(|w| w.chars().any(char::is_alphanumeric)))
+        .ok_or_else(|| CmdError::Failed("no word".into()))?;
+    s.set_selection(Selection { anchor: a, focus: b });
+    crate::cmd::type_text(s, with)?;
+    sel_result(s)
+}
+
 /// A tiny built-in thesaurus of common words (our own list).
 pub(super) fn thesaurus(s: &mut Session, v: &Value) -> CmdResult {
     const T: &[(&str, &[&str])] = &[
@@ -178,7 +199,7 @@ pub(super) fn thesaurus(s: &mut Session, v: &Value) -> CmdResult {
     let word = match p::str(v, "word") {
         Some(w) => w.to_lowercase(),
         None => {
-            let (a, b) = thesaurus_word(s, &s.sel.focus).ok_or_else(|| CmdError::Failed("no word".into()))?;
+            let (a, b) = thesaurus_word(s, &thesaurus_at(s)).ok_or_else(|| CmdError::Failed("no word".into()))?;
             s.doc.para_at(&a).and_then(|p| p.text.get(a.off..b.off)).unwrap_or("").to_lowercase()
         }
     };

@@ -1274,6 +1274,64 @@ fn a_synonym_replaces_the_word_and_keeps_its_quotes() {
 }
 
 #[test]
+fn replace_word_keeps_formatting_and_the_text_around_it_and_undoes() {
+    let mut s = s();
+    run(&mut s, "text.insert", json!({"text": "a ‘good’ day", "raw": true}));
+    run(&mut s, "select.text", json!({"text": "good"}));
+    run(&mut s, "format.bold", json!({}));
+    run(&mut s, "caret.set", json!({"pos": {"story": "body", "path": [0], "off": 6}}));
+    run(&mut s, "review.replaceWord", json!({"with": "excellent"}));
+    assert_eq!(s.doc.plain_text(StoryRef::Body), "a ‘excellent’ day");
+    let p = s.doc.para_at(&Pos::body(0, 0)).unwrap();
+    let at = p.text.find("excellent").unwrap();
+    assert_eq!(p.props_of_char(at).bold, Some(true));
+    assert_eq!(p.props_of_char(at + "excellent".len() - 1).bold, Some(true));
+    assert_ne!(p.props_of_char(0).bold, Some(true));
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(s.doc.plain_text(StoryRef::Body), "a ‘good’ day");
+}
+
+#[test]
+fn replace_word_over_a_selected_word_replaces_that_word_not_the_next() {
+    let mut s = s();
+    run(&mut s, "text.insert", json!({"text": "good day", "raw": true}));
+    run(&mut s, "caret.set", json!({"pos": {"story": "body", "path": [0], "off": 2}}));
+    run(&mut s, "select.word", json!({}));
+    assert_eq!(run(&mut s, "review.thesaurus", json!({}))["word"], json!("good"));
+    run(&mut s, "review.replaceWord", json!({"with": "fine"}));
+    assert_eq!(s.doc.plain_text(StoryRef::Body), "fine day");
+}
+
+#[test]
+fn replace_word_is_tracked_when_track_changes_is_on() {
+    let mut s = s();
+    run(&mut s, "text.insert", json!({"text": "a good day", "raw": true}));
+    s.doc.settings.track_changes = true;
+    run(&mut s, "caret.set", json!({"pos": {"story": "body", "path": [0], "off": 3}}));
+    run(&mut s, "review.replaceWord", json!({"with": "fine"}));
+    let p = s.doc.para_at(&Pos::body(0, 0)).unwrap();
+    let props = |needle: &str| p.props_of_char(p.text.find(needle).unwrap()).clone();
+    assert!(props("good").del.is_some(), "{:?}", p.text);
+    assert!(props("fine").ins.is_some(), "{:?}", p.text);
+}
+
+#[test]
+fn replace_word_refuses_without_a_word_or_in_a_protected_document() {
+    let mut s = s();
+    assert!(s.run("review.replaceWord", &json!({"with": "fine"})).is_err());
+    run(&mut s, "text.insert", json!({"text": "good , day", "raw": true}));
+    run(&mut s, "caret.set", json!({"pos": {"story": "body", "path": [0], "off": 6}}));
+    let before = s.doc.plain_text(StoryRef::Body);
+    for params in [json!({}), json!({"with": ""}), json!({"with": "two\nlines"})] {
+        assert!(s.run("review.replaceWord", &params).is_err(), "{params}");
+    }
+    run(&mut s, "caret.set", json!({"pos": {"story": "body", "path": [0], "off": 2}}));
+    run(&mut s, "review.restrict", json!({"mode": "readOnly"}));
+    assert!(s.run("review.replaceWord", &json!({"with": "fine"})).is_err());
+    assert_eq!(s.doc.plain_text(StoryRef::Body), before);
+}
+
+#[test]
 fn border_toggles_and_saves() {
     use wordcraft_doc::props::Border;
     let border = |s: &Session| s.doc.para_at(&Pos::body(0, 0)).unwrap().props_of_char(5).border;
